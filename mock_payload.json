@@ -1,0 +1,28 @@
+{
+  "action": "closed",
+  "number": 42,
+  "pull_request": {
+    "number": 42,
+    "title": "Add Stripe webhook retry handling",
+    "body": "This PR adds exponential backoff retry logic to failed Stripe webhook deliveries. Resolves issue #89.",
+    "merged": true,
+    "merged_at": "2026-06-14T14:00:00Z",
+    "user": {
+      "login": "ayush"
+    },
+    "base": {
+      "repo": {
+        "name": "payment-service",
+        "owner": {
+          "login": "composiohq"
+        }
+      }
+    }
+  },
+  "repository": {
+    "name": "payment-service",
+    "owner": {
+      "login": "composiohq"
+    }
+  }
+}

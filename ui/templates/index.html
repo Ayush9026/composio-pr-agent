@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub PR Deployment Agent Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Marked.js for Markdown Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --sidebar-bg: #111827;
+            --card-bg: rgba(22, 30, 49, 0.7);
+            --card-hover: rgba(31, 41, 65, 0.8);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --accent-primary: #6366f1;
+            --accent-primary-glow: rgba(99, 102, 241, 0.15);
+            --accent-secondary: #a855f7;
+            
+            --success: #10b981;
+            --success-glow: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b;
+            --warning-glow: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444;
+            --danger-glow: rgba(239, 68, 68, 0.15);
+            --info: #3b82f6;
+            --info-glow: rgba(59, 130, 246, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            /* Ambient depth — pure CSS radial glows, no images, GPU-cheap */
+            background-image:
+                radial-gradient(900px circle at 12% -10%, rgba(99, 102, 241, 0.12), transparent 45%),
+                radial-gradient(800px circle at 100% 0%, rgba(168, 85, 247, 0.10), transparent 40%),
+                radial-gradient(700px circle at 50% 120%, rgba(59, 130, 246, 0.08), transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        /* Refined scrollbars (WebKit) */
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.16); background-clip: content-box; }
+        * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent; }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* App Container */
+        .app-container {
+            display: flex;
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: 380px;
+            background-color: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(14px);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            padding: 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .sidebar-header i {
+            font-size: 20px;
+            color: #fff;
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            box-shadow: 0 6px 18px rgba(99, 102, 241, 0.4);
+        }
+
+        .sidebar-header h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 20px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #fff 40%, var(--accent-primary) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+        }
+
+        .event-history-section {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .event-history-title {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            padding-left: 8px;
+        }
+
+        .event-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .event-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            cursor: pointer;
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            animation: cardIn 0.35s ease both;
+        }
+
+        .event-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, var(--accent-primary), var(--accent-secondary));
+            transform: scaleY(0);
+            transform-origin: top;
+            transition: transform 0.25s ease;
+        }
+
+        .event-card:hover {
+            background-color: var(--card-hover);
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+        }
+
+        .event-card:hover::before { transform: scaleY(1); }
+
+        .event-card.active {
+            background-color: rgba(99, 102, 241, 0.08);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .event-card.active::before {
+            transform: scaleY(1);
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .event-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .repo-badge {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--accent-primary);
+            background: var(--accent-primary-glow);
+            padding: 2px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        .source-badge {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .source-badge.mock {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .source-badge.real {
+            background: var(--success-glow);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .event-card-title {
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 1.4;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .event-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .event-author {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Main Workspace Styling */
+        .main-workspace {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Status Header */
+        .status-header {
+            height: 72px;
+            padding: 0 32px;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(11, 15, 25, 0.55);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            z-index: 5;
+        }
+
+        .status-item {
+            padding: 6px 14px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+        }
+
+        .status-indicators {
+            display: flex;
+            gap: 24px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .status-label {
+            color: var(--text-secondary);
+        }
+
+        .status-value {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-dot.active {
+            background-color: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.inactive {
+            background-color: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+        }
+
+        .status-dot.warning {
+            background-color: var(--warning);
+            box-shadow: 0 0 10px var(--warning);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+        }
+
+        /* Moving sheen on hover */
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -120%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+            transition: left 0.55s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+            filter: brightness(1.08);
+        }
+
+        .btn:hover::after { left: 140%; }
+
+        .btn:disabled {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+            box-shadow: none;
+            filter: none;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            box-shadow: none;
+        }
+
+        .btn-secondary::after { display: none; }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: none;
+        }
+
+        /* Detail Area */
+        .detail-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .no-events-view {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            color: var(--text-secondary);
+            gap: 16px;
+        }
+
+        .no-events-view i {
+            font-size: 64px;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            margin-bottom: 8px;
+            opacity: 0.7;
+        }
+
+        .no-events-view h2 {
+            color: var(--text-primary);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        /* Dashboard Overview Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .widget-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            backdrop-filter: blur(10px);
+            animation: cardIn 0.4s ease both;
+            transition: border-color 0.25s ease, transform 0.25s ease;
+        }
+
+        .widget-card:hover {
+            border-color: rgba(255, 255, 255, 0.14);
+            transform: translateY(-2px);
+        }
+
+        .widget-card.span-2 {
+            grid-column: span 2;
+        }
+
+        .widget-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .widget-title i {
+            color: var(--accent-primary);
+        }
+
+        .widget-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        /* Risk Badges */
+        .risk-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-radius: 12px;
+            padding: 12px 18px;
+            font-weight: 700;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .risk-banner.low {
+            background: var(--success-glow);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .risk-banner.medium {
+            background: var(--warning-glow);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .risk-banner.high {
+            background: var(--danger-glow);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        /* Report Main Container */
+        .report-container {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .report-section {
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 20px;
+        }
+
+        .report-section:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .report-section-title {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .report-section-title i {
+            color: var(--accent-primary);
+        }
+
+        /* Interactive Checklist */
+        .checklist-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+            cursor: pointer;
+        }
+
+        .checklist-item:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .checklist-checkbox {
+            margin-top: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 2px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .checklist-item.checked .checklist-checkbox {
+            background-color: var(--success);
+            border-color: var(--success);
+        }
+
+        .checklist-checkbox i {
+            font-size: 10px;
+            color: white;
+            display: none;
+        }
+
+        .checklist-item.checked .checklist-checkbox i {
+            display: block;
+        }
+
+        .checklist-text {
+            font-size: 14px;
+            color: var(--text-primary);
+            line-height: 1.4;
+            transition: all 0.2s ease;
+        }
+
+        .checklist-item.checked .checklist-text {
+            color: var(--text-secondary);
+            text-decoration: line-through;
+        }
+
+        /* Markdown styling inside details */
+        .markdown-body {
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-primary);
+        }
+
+        .markdown-body p {
+            margin-bottom: 12px;
+        }
+
+        .markdown-body ul, .markdown-body ol {
+            margin-left: 20px;
+            margin-bottom: 12px;
+        }
+
+        .markdown-body li {
+            margin-bottom: 4px;
+        }
+
+        .markdown-body code {
+            font-family: 'Courier New', Courier, monospace;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 90%;
+        }
+
+        /* Configuration Overlay Screen */
+        .setup-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(11, 15, 25, 0.95);
+            backdrop-filter: blur(15px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .setup-card {
+            max-width: 650px;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .setup-card i.setup-warning {
+            font-size: 56px;
+            color: var(--warning);
+            text-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+        }
+
+        .setup-card h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .setup-card p {
+            color: var(--text-secondary);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .missing-vars-list {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .missing-var-item {
+            color: var(--danger);
+            font-family: monospace;
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .missing-var-item::before {
+            content: '•';
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        /* Simulation Loading Loader */
+        .simulation-loader {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 60px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            width: 100%;
+        }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid rgba(99, 102, 241, 0.1);
+            border-left-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #1f2937;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 1000;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success i { color: var(--success); }
+        .toast.error i { color: var(--danger); }
+
+    </style>
+</head>
+<body>
+
+    <!-- Setup Helper Screen (Shown if configuration is invalid) -->
+    {% if not config_valid %}
+    <div class="setup-screen" id="setup-screen">
+        <div class="setup-card">
+            <i class="fa-solid fa-triangle-exclamation setup-warning"></i>
+            <h2>Configuration Required</h2>
+            <p>
+                To run the GitHub PR Event Agent, you need to configure your API keys. Please copy the <strong>.env.example</strong> file to <strong>.env</strong> in your project root and add your details.
+            </p>
+            <div class="missing-vars-list">
+                <span style="color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; display: block; font-weight: 600;">Missing Environment Variables:</span>
+                {% for var in missing_env_vars %}
+                <div class="missing-var-item">{{ var }}</div>
+                {% endfor %}
+            </div>
+            <p style="font-size: 12px;">
+                After modifying the <code>.env</code> file, click the button below to refresh status.
+            </p>
+            <button class="btn" onclick="checkAppStatus()">
+                <i class="fa-solid fa-rotate"></i> Refresh Configuration Status
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="app-container">
+        
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <i class="fa-solid fa-square-poll-horizontal"></i>
+                <h1>PR Agent Dashboard</h1>
+            </div>
+            
+            <div class="event-history-section">
+                <h3 class="event-history-title">Deployment Event Feed</h3>
+                <div class="event-list" id="event-list">
+                    <!-- Event Cards loaded here dynamic/bootstrap -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="main-workspace">
+            
+            <!-- Status Header -->
+            <div class="status-header">
+                <div class="status-indicators">
+                    <div class="status-item">
+                        <span class="status-label">Listener Service:</span>
+                        <span class="status-value" id="status-listener">
+                            <span class="status-dot inactive" id="listener-dot"></span> Checking...
+                        </span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Slack Notification:</span>
+                        <span class="status-value" id="status-slack">Checking...</span>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" onclick="fetchReports(true)">
+                        <i class="fa-solid fa-arrows-rotate"></i> Sync
+                    </button>
+                    <button class="btn" id="btn-simulate" onclick="triggerSimulation()">
+                        <i class="fa-solid fa-bolt"></i> Simulate Test Event
+                    </button>
+                </div>
+            </div>
+
+            <!-- Detail Workspace Area -->
+            <div class="detail-area" id="detail-area">
+                <!-- Selection states or report loaded dynamically here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast container -->
+    <div class="toast" id="toast">
+        <i class="fa-solid" id="toast-icon"></i>
+        <span id="toast-msg">Notification message</span>
+    </div>
+
+    <!-- App Logic Script -->
+    <script>
+        // Server side boot-strapped reports
+        let reportsHistory = [];
+        let activeReportId = null;
+
+        // On document load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Load pre-bootstrapped reports from python context
+            try {
+                const initial = JSON.parse('{{ initial_reports | tojson | safe }}');
+                if (Array.isArray(initial)) {
+                    reportsHistory = initial;
+                }
+            } catch (e) {
+                console.warn("Could not read initial reports bootstrapped data", e);
+            }
+            
+            renderEventList();
+            
+            if (reportsHistory.length > 0) {
+                selectReport(reportsHistory[0].id);
+            } else {
+                renderNoEventsPlaceholder();
+            }
+
+            // Start status polling
+            checkAppStatus();
+            setInterval(checkAppStatus, 5000);
+        });
+
+        // Toast Helper
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msg = document.getElementById('toast-msg');
+            
+            toast.className = 'toast ' + type;
+            icon.className = 'fa-solid ' + (type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation');
+            msg.textContent = message;
+            
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Render feed listing
+        function renderEventList() {
+            const listContainer = document.getElementById('event-list');
+            listContainer.innerHTML = '';
+
+            if (reportsHistory.length === 0) {
+                listContainer.innerHTML = `
+                    <div style="padding: 24px; text-align: center; color: var(--text-secondary); font-size: 13px;">
+                        No deployment events logged yet.
+                    </div>
+                `;
+                return;
+            }
+
+            reportsHistory.forEach(r => {
+                const card = document.createElement('div');
+                card.className = `event-card ${activeReportId === r.id ? 'active' : ''}`;
+                card.onclick = () => selectReport(r.id);
+
+                // Format Time
+                const d = new Date(r.timestamp);
+                const timeStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                card.innerHTML = `
+                    <div class="event-meta">
+                        <span class="repo-badge">${r.repo_name}</span>
+                        <span class="source-badge ${r.source}">
+                            <i class="fa-solid ${r.source === 'real' ? 'fa-satellite-dish' : 'fa-vial'}"></i>
+                            ${r.source === 'real' ? 'Live Event' : 'Mock Test'}
+                        </span>
+                    </div>
+                    <div class="event-card-title">${r.pr_title}</div>
+                    <div class="event-card-footer">
+                        <span class="event-author">
+                            <i class="fa-solid fa-circle-user"></i> ${r.author}
+                        </span>
+                        <span>${timeStr}</span>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+        }
+
+        function renderNoEventsPlaceholder() {
+            const detailArea = document.getElementById('detail-area');
+            detailArea.innerHTML = `
+                <div class="no-events-view">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                    <h2>Deployment Live Event Stream</h2>
+                    <p style="max-width: 480px;">
+                        No deployment reports generated yet. Ensure your local event listener service is active, or trigger a local simulated test run to generate reports.
+                    </p>
+                    <button class="btn" style="margin-top: 8px;" onclick="triggerSimulation()">
+                        <i class="fa-solid fa-bolt"></i> Generate First Test Report
+                    </button>
+                </div>
+            `;
+        }
+
+        // Check background listener & config status
+        function checkAppStatus() {
+            fetch('/api/status')
+                .then(res => res.json())
+                .then(data => {
+                    // Update setup screen visibility
+                    const setupScreen = document.getElementById('setup-screen');
+                    if (data.config_valid) {
+                        if (setupScreen) setupScreen.style.display = 'none';
+                        document.getElementById('btn-simulate').disabled = false;
+                    } else {
+                        if (setupScreen) setupScreen.style.display = 'flex';
+                        document.getElementById('btn-simulate').disabled = true;
+                    }
+
+                    // Update Listener indicators
+                    const listenerVal = document.getElementById('status-listener');
+                    const dot = document.getElementById('listener-dot');
+                    if (data.listener_active) {
+                        listenerVal.innerHTML = '<span class="status-dot active"></span> Active (Online)';
+                        // Re-fetch reports if list size changes, so we show new live webhooks
+                        fetchReports();
+                    } else {
+                        listenerVal.innerHTML = '<span class="status-dot inactive"></span> Inactive (Offline)';
+                    }
+
+                    // Update Slack integration indicator
+                    const slackVal = document.getElementById('status-slack');
+                    if (data.slack_channel && data.slack_channel !== 'Not Configured') {
+                        slackVal.innerHTML = `<span style="color: var(--success);"><i class="fa-brands fa-slack"></i> ${data.slack_channel}</span>`;
+                    } else {
+                        slackVal.innerHTML = '<span style="color: var(--danger);"><i class="fa-brands fa-slack"></i> Not Configured</span>';
+                    }
+                })
+                .catch(err => {
+                    console.error("Status check failed", err);
+                    document.getElementById('status-listener').innerHTML = '<span class="status-dot inactive"></span> Server Connection Lost';
+                });
+        }
+
+        // Fetch reports from API
+        function fetchReports(forceNotify = false) {
+            fetch('/api/reports')
+                .then(res => res.json())
+                .then(data => {
+                    const countBefore = reportsHistory.length;
+                    reportsHistory = data;
+                    renderEventList();
+                    
+                    // If we have a new report and none is selected, select the first
+                    if (reportsHistory.length > 0) {
+                        if (!activeReportId || !reportsHistory.find(r => r.id === activeReportId)) {
+                            selectReport(reportsHistory[0].id);
+                        } else {
+                            // Update details panel in case content changed
+                            const activeCard = reportsHistory.find(r => r.id === activeReportId);
+                            if (activeCard) updateReportDetailsView(activeCard);
+                        }
+                    } else {
+                        renderNoEventsPlaceholder();
+                    }
+
+                    if (forceNotify) {
+                        showToast("Events synchronised successfully.");
+                    } else if (reportsHistory.length > countBefore && countBefore > 0) {
+                        showToast("Received a new deployment readiness report! 🚀");
+                    }
+                })
+                .catch(err => console.error("Failed to sync reports", err));
+        }
+
+        // Trigger simulator event
+        function triggerSimulation() {
+            const detailArea = document.getElementById('detail-area');
+            const simulateBtn = document.getElementById('btn-simulate');
+            
+            simulateBtn.disabled = true;
+            
+            // Show loader in workspace
+            detailArea.innerHTML = `
+                <div class="simulation-loader">
+                    <div class="spinner"></div>
+                    <h3 style="font-weight: 600;">Generating Deployment Analysis</h3>
+                    <p style="color: var(--text-secondary); font-size: 13px; max-width: 400px; text-align: center;">
+                        Executing simulated GitHub PR webhook, analyzing diff files with Gemini API, and compiling security audits...
+                    </p>
+                </div>
+            `;
+
+            fetch('/api/simulate', { method: 'POST' })
+                .then(res => {
+                    if (!res.ok) {
+                        return res.json().then(d => { throw new Error(d.error || 'Simulation failed') });
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    simulateBtn.disabled = false;
+                    showToast("Simulation run successfully. Report posted to Slack!", "success");
+                    fetchReports();
+                })
+                .catch(err => {
+                    simulateBtn.disabled = false;
+                    showToast(err.message || "Simulation failed. Check configuration.", "error");
+                    fetchReports();
+                });
+        }
+
+        // Parse risk level from report text
+        function extractRiskLevel(reportText) {
+            const match = reportText.match(/Risk\s+Level:\s*[\r\n]*\s*([a-zA-Z]+)/i);
+            if (match && match[1]) {
+                const level = match[1].toLowerCase().trim();
+                if (['low', 'medium', 'high'].includes(level)) return level;
+            }
+            return 'medium'; // Default fallback
+        }
+
+        // Parse Recommended Tests from report text
+        function extractRecommendedTests(reportText) {
+            const tests = [];
+            const lines = reportText.split('\n');
+            let capture = false;
+            
+            for (let line of lines) {
+                if (line.toLowerCase().includes('recommended tests:')) {
+                    capture = true;
+                    continue;
+                }
+                // Stop capturing if we hit another header
+                if (capture && line.trim() && !line.trim().startsWith('-') && !line.trim().startsWith('*') && line.includes(':')) {
+                    break;
+                }
+                if (capture) {
+                    const cleaned = line.trim().replace(/^[-*\s\d\.]+/g, '').trim();
+                    if (cleaned) {
+                        tests.push(cleaned);
+                    }
+                }
+            }
+            return tests;
+        }
+
+        // Checklist toggle interactive helper
+        function toggleChecklistItem(el) {
+            el.classList.toggle('checked');
+        }
+
+        // Select specific report to show in detail area
+        function selectReport(id) {
+            activeReportId = id;
+            
+            // Highlight list item
+            document.querySelectorAll('.event-card').forEach(card => card.classList.remove('active'));
+            renderEventList(); // Redraw with active class set
+
+            const report = reportsHistory.find(r => r.id === id);
+            if (report) {
+                updateReportDetailsView(report);
+            }
+        }
+
+        // Populate detail workspace area with report fields
+        function updateReportDetailsView(report) {
+            const detailArea = document.getElementById('detail-area');
+            const risk = extractRiskLevel(report.report_text);
+            const testList = extractRecommendedTests(report.report_text);
+
+            // Clean markdown content (we strip template values manually parsed)
+            let formattedMarkdown = report.report_text;
+            
+            // Generate checklist HTML
+            let checklistHtml = '';
+            if (testList.length > 0) {
+                testList.forEach((test, idx) => {
+                    checklistHtml += `
+                        <div class="checklist-item" onclick="toggleChecklistItem(this)">
+                            <div class="checklist-checkbox">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                            <div class="checklist-text">${test}</div>
+                        </div>
+                    `;
+                });
+            } else {
+                checklistHtml = '<p style="color: var(--text-secondary); font-size: 13px; font-style: italic;">No automated tests specified.</p>';
+            }
+
+            const isSlackPosted = report.slack_posted;
+
+            detailArea.innerHTML = `
+                <!-- Overview Row -->
+                <div class="dashboard-grid">
+                    <div class="widget-card span-2">
+                        <div class="widget-title">
+                            <i class="fa-solid fa-code-commit"></i> Pull Request Metadata
+                        </div>
+                        <h2 style="font-family: 'Outfit', sans-serif; font-size: 18px; margin-top: 4px;">${report.pr_title}</h2>
+                        <div style="display: flex; gap: 20px; color: var(--text-secondary); font-size: 12px; margin-top: 6px;">
+                            <span><i class="fa-regular fa-folder-open"></i> Repo: <strong>${report.repo_name}</strong></span>
+                            <span><i class="fa-regular fa-circle-user"></i> Author: <strong>${report.author}</strong></span>
+                            <span><i class="fa-regular fa-hashtag"></i> ID: #<strong>${report.pr_number}</strong></span>
+                        </div>
+                    </div>
+                    
+                    <div class="widget-card" style="justify-content: center;">
+                        <div class="widget-title" style="margin-bottom: 6px;">
+                            <i class="fa-solid fa-shield-halved"></i> Audit Verdict
+                        </div>
+                        <div class="risk-banner ${risk}">
+                            ${risk} Risk
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Report Content card -->
+                <div class="report-container">
+                    
+                    <!-- AI Summary -->
+                    <div class="report-section">
+                        <div class="report-section-title">
+                            <i class="fa-solid fa-robot"></i> AI Deployment Summary
+                        </div>
+                        <div class="markdown-body" id="rendered-summary">
+                            <!-- Populated below -->
+                        </div>
+                    </div>
+
+                    <!-- Recommended Tests Checklist (Interactive!) -->
+                    <div class="report-section">
+                        <div class="report-section-title">
+                            <i class="fa-solid fa-list-check"></i> Deployment Verification Checklist
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            ${checklistHtml}
+                        </div>
+                    </div>
+
+                    <!-- Raw Markdown Details -->
+                    <div class="report-section">
+                        <div class="report-section-title">
+                            <i class="fa-solid fa-file-invoice"></i> Complete Analysis Report
+                        </div>
+                        <div class="markdown-body" id="rendered-full-report" style="background: rgba(0,0,0,0.15); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+                            <!-- Populated below -->
+                        </div>
+                    </div>
+
+                    <!-- Slack posting footer check -->
+                    <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 16px;">
+                        <span>Generated on: <strong>${new Date(report.timestamp).toLocaleString()}</strong></span>
+                        <span>Slack Delivery: 
+                            <strong style="color: ${isSlackPosted ? 'var(--success)' : 'var(--danger)'};">
+                                <i class="fa-solid ${isSlackPosted ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> 
+                                ${isSlackPosted ? 'Delivered' : 'Failed'}
+                            </strong>
+                        </span>
+                    </div>
+
+                </div>
+            `;
+
+            // Parse and render the full report using marked.js
+            try {
+                document.getElementById('rendered-full-report').innerHTML = marked.parse(report.report_text);
+                
+                // Parse AI Summary subset or show parsed markdown
+                let summaryMatch = report.report_text.match(/AI\s+Summary:\s*[\r\n]+([\s\S]*?)(?=Risk\s+Level:|$)/i);
+                if (summaryMatch && summaryMatch[1]) {
+                    document.getElementById('rendered-summary').innerHTML = marked.parse(summaryMatch[1].trim());
+                } else {
+                    document.getElementById('rendered-summary').innerHTML = "<p>No structured summary section found. Read full report below.</p>";
+                }
+            } catch (e) {
+                console.error("Markdown parsing error", e);
+                document.getElementById('rendered-full-report').textContent = report.report_text;
+            }
+        }
+    </script>
+</body>
+</html>
